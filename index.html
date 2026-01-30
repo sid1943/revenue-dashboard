@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Revenue Dashboard</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { 
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: #f5f5f5;
+            padding: 20px;
+            color: #333;
+        }
+        .container { max-width: 1200px; margin: 0 auto; }
+        .header { 
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 30px;
+            border-radius: 12px;
+            margin-bottom: 20px;
+        }
+        .header h1 { font-size: 28px; margin-bottom: 5px; }
+        .header p { opacity: 0.9; }
+        .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 20px; }
+        .card { 
+            background: white;
+            padding: 25px;
+            border-radius: 12px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+        .card h2 { font-size: 18px; margin-bottom: 15px; color: #667eea; }
+        .tier-status { 
+            background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+            color: white;
+            padding: 20px;
+            border-radius: 8px;
+            margin-bottom: 15px;
+        }
+        .tier-status h3 { font-size: 16px; margin-bottom: 8px; opacity: 0.9; }
+        .tier-status .tier-name { font-size: 24px; font-weight: bold; }
+        .progress-bar {
+            background: #e0e0e0;
+            border-radius: 10px;
+            height: 30px;
+            overflow: hidden;
+            margin: 10px 0;
+        }
+        .progress-fill {
+            background: linear-gradient(90deg, #667eea 0%, #764ba2 100%);
+            height: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-weight: bold;
+            font-size: 14px;
+            transition: width 0.3s ease;
+        }
+        .stats { display: flex; justify-content: space-between; margin-top: 15px; }
+        .stat { text-align: center; }
+        .stat-value { font-size: 28px; font-weight: bold; color: #667eea; }
+        .stat-label { font-size: 12px; color: #666; margin-top: 5px; }
+        table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+        th { background: #f5f5f5; padding: 12px; text-align: left; font-size: 13px; color: #666; }
+        td { padding: 12px; border-bottom: 1px solid #eee; }
+        .status-badge {
+            display: inline-block;
+            padding: 4px 10px;
+            border-radius: 12px;
+            font-size: 11px;
+            font-weight: bold;
+            text-transform: uppercase;
+        }
+        .status-built { background: #d4edda; color: #155724; }
+        .status-planning { background: #fff3cd; color: #856404; }
+        .status-available { background: #d1ecf1; color: #0c5460; }
+        .error { 
+            background: #f8d7da;
+            color: #721c24;
+            padding: 15px;
+            border-radius: 8px;
+            margin: 20px 0;
+        }
+        @media (max-width: 768px) {
+            .grid { grid-template-columns: 1fr; }
+            .stats { flex-direction: column; gap: 15px; }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>📊 Revenue Dashboard</h1>
+            <p id="lastUpdated">Loading...</p>
+        </div>
+
+        <div id="error" class="error" style="display: none;"></div>
+
+        <div class="grid">
+            <!-- Current Status -->
+            <div class="card">
+                <h2>Current Status</h2>
+                <div class="tier-status">
+                    <h3>Current Tier</h3>
+                    <div class="tier-name" id="currentTier">-</div>
+                </div>
+                <div class="stats">
+                    <div class="stat">
+                        <div class="stat-value" id="monthlyRevenue">$0</div>
+                        <div class="stat-label">Monthly Revenue</div>
+                    </div>
+                    <div class="stat">
+                        <div class="stat-value" id="monthlyCosts">$0</div>
+                        <div class="stat-label">Monthly Costs</div>
+                    </div>
+                    <div class="stat">
+                        <div class="stat-value" id="netRevenue">$0</div>
+                        <div class="stat-label">Net</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Goal Progress -->
+            <div class="card">
+                <h2>Upgrade Goal</h2>
+                <p><strong id="targetTier">-</strong></p>
+                <p style="color: #666; font-size: 14px; margin: 10px 0;">Target: $<span id="targetCost">0</span>/month by <span id="targetDate">-</span></p>
+                <div class="progress-bar">
+                    <div class="progress-fill" id="progressBar" style="width: 0%;">0%</div>
+                </div>
+                <div style="margin-top: 15px; font-size: 14px;">
+                    <div>Need: $<span id="remaining">0</span> more/month</div>
+                    <div style="color: #666; margin-top: 5px;"><span id="customerCount">0</span> customers</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Revenue History Chart -->
+        <div class="card" style="margin-top: 20px;">
+            <h2>Monthly Revenue Trend</h2>
+            <canvas id="revenueChart" height="80"></canvas>
+        </div>
+
+        <!-- Products Table -->
+        <div class="card" style="margin-top: 20px;">
+            <h2>Products & Revenue Streams</h2>
+            <table id="productsTable">
+                <thead>
+                    <tr>
+                        <th>Product</th>
+                        <th>Status</th>
+                        <th>Customers</th>
+                        <th>Revenue</th>
+                        <th>Key Pricing</th>
+                    </tr>
+                </thead>
+                <tbody></tbody>
+            </table>
+        </div>
+    </div>
+
+    <script>
+        let revenueChart = null;
+
+        async function loadData() {
+            try {
+                const response = await fetch('../data/revenue-tracking.json');
+                if (!response.ok) throw new Error('Failed to load data');
+                const data = await response.json();
+                renderDashboard(data);
+            } catch (error) {
+                document.getElementById('error').style.display = 'block';
+                document.getElementById('error').textContent = `Error loading data: ${error.message}. Make sure revenue-tracking.json exists at ../data/`;
+            }
+        }
+
+        function renderDashboard(data) {
+            // Header
+            document.getElementById('lastUpdated').textContent = `Last updated: ${data.current_month || 'Unknown'}`;
+            
+            // Current Status
+            document.getElementById('currentTier').textContent = data.current_tier || '-';
+            document.getElementById('monthlyRevenue').textContent = `$${data.monthly_revenue || 0}`;
+            document.getElementById('monthlyCosts').textContent = `$${data.monthly_costs || 0}`;
+            const net = (data.monthly_revenue || 0) - (data.monthly_costs || 0);
+            document.getElementById('netRevenue').textContent = `$${net}`;
+            document.getElementById('netRevenue').style.color = net >= 0 ? '#28a745' : '#dc3545';
+
+            // Goal Progress
+            const goal = data.upgrade_goal || {};
+            document.getElementById('targetTier').textContent = goal.target_tier || '-';
+            document.getElementById('targetCost').textContent = goal.target_cost || 0;
+            document.getElementById('targetDate').textContent = goal.target_date || '-';
+            
+            const progress = Math.min(100, goal.progress_percent || 0);
+            const progressBar = document.getElementById('progressBar');
+            progressBar.style.width = `${progress}%`;
+            progressBar.textContent = `${progress}%`;
+            
+            const remaining = Math.max(0, (goal.target_cost || 0) - (data.monthly_revenue || 0));
+            document.getElementById('remaining').textContent = remaining;
+            document.getElementById('customerCount').textContent = data.customers?.length || 0;
+
+            // Revenue Chart
+            renderChart(data.history || []);
+
+            // Products Table
+            renderProducts(data.products || {});
+        }
+
+        function renderChart(history) {
+            const ctx = document.getElementById('revenueChart').getContext('2d');
+            
+            if (revenueChart) revenueChart.destroy();
+
+            const labels = history.map(h => h.month);
+            const revenue = history.map(h => h.revenue || 0);
+            const costs = history.map(h => h.costs || 0);
+            const net = history.map(h => (h.revenue || 0) - (h.costs || 0));
+
+            revenueChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: labels,
+                    datasets: [
+                        {
+                            label: 'Revenue',
+                            data: revenue,
+                            borderColor: '#667eea',
+                            backgroundColor: 'rgba(102, 126, 234, 0.1)',
+                            tension: 0.4
+                        },
+                        {
+                            label: 'Costs',
+                            data: costs,
+                            borderColor: '#f5576c',
+                            backgroundColor: 'rgba(245, 87, 108, 0.1)',
+                            tension: 0.4
+                        },
+                        {
+                            label: 'Net',
+                            data: net,
+                            borderColor: '#28a745',
+                            backgroundColor: 'rgba(40, 167, 69, 0.1)',
+                            tension: 0.4,
+                            borderDash: [5, 5]
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: true,
+                    plugins: {
+                        legend: { position: 'top' }
+                    },
+                    scales: {
+                        y: { 
+                            beginAtZero: true,
+                            ticks: { callback: value => `$${value}` }
+                        }
+                    }
+                }
+            });
+        }
+
+        function renderProducts(products) {
+            const tbody = document.querySelector('#productsTable tbody');
+            tbody.innerHTML = '';
+
+            Object.entries(products).forEach(([key, product]) => {
+                const statusClass = product.status?.replace(/_/g, '-') || 'available';
+                const statusText = product.status?.replace(/_/g, ' ').toUpperCase() || 'AVAILABLE';
+                
+                // Get primary pricing
+                const pricing = product.pricing || {};
+                const primaryPrice = Object.entries(pricing)[0] || ['', 0];
+                const priceLabel = primaryPrice[0].replace(/_/g, ' ');
+                const priceValue = primaryPrice[1];
+
+                const row = `
+                    <tr>
+                        <td><strong>${key.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase())}</strong></td>
+                        <td><span class="status-badge status-${statusClass}">${statusText}</span></td>
+                        <td>${product.customers || 0}</td>
+                        <td><strong>$${product.monthly_revenue || 0}</strong></td>
+                        <td style="font-size: 13px; color: #666;">$${priceValue} ${priceLabel}</td>
+                    </tr>
+                `;
+                tbody.innerHTML += row;
+            });
+        }
+
+        // Load data on page load
+        loadData();
+
+        // Refresh every 5 minutes
+        setInterval(loadData, 300000);
+    </script>
+</body>
+</html>
